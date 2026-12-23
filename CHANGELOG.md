@@ -1,4 +1,4 @@
 # Changelog
 
-## 0.3.2
+## 1.0.0
 - First public version
