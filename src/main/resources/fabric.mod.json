@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "rehleiin_furniture",
+  "version": "${version}",
+  "name": "CIT Furniture Workbench",
+  "description": "Use the furniture from your CIT resource packs without an anvil or item frames: pick it at a workbench, place it freely, sit and sleep on it.",
+  "authors": [
+    "Rehleiin"
+  ],
+  "contact": {
+    "sources": "https://github.com/Rehleiin/cit-furniture-workbench-by-rehleiin",
+    "issues": "https://github.com/Rehleiin/cit-furniture-workbench-by-rehleiin/issues"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "de.rehleiin.furniture.CozyFurniture"
+    ],
+    "client": [
+      "de.rehleiin.furniture.client.CozyFurnitureClient"
+    ]
+  },
+  "mixins": [
+    "rehleiin_furniture.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "26.3",
+    "fabric-api": "*"
+  }
+}

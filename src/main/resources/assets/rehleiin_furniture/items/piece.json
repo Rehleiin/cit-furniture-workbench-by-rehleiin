@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "rehleiin_furniture:item/piece",
+    "model": {
+      "type": "rehleiin_furniture:piece"
+    }
+  }
+}

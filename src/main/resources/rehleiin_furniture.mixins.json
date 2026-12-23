@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "de.rehleiin.furniture.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AlbumOnFurnitureMixin",
+    "LivingEntityMixin"
+  ],
+  "client": [
+    "LocalPlayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
