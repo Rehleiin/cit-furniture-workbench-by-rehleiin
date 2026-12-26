@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractBedBlock;
@@ -22,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-/** Pieces that belong onto something: frames around beds, cabinets around chests, cloths over tables and scrolls over edges. */
+/** Pieces that belong onto something: frames around beds, cabinets around chests and cauldrons, cloths over tables and scrolls over edges. */
 final class Fitting {
     /** What can hide a block, in pixels. */
     private static final int MIN_WIDTH = 13;
@@ -105,7 +106,7 @@ final class Fitting {
         return new Spot(beside(level, piece, pos, state, front, Vec3.atBottomCenterOf(pos)), turn(front), Spot.Pose.STANDING);
     }
 
-    /** Wide pieces cover two beds or both halves of a large chest. */
+    /** Wide pieces cover two beds, two cauldrons or both halves of a large chest. */
     private static Vec3 beside(Level level, Piece piece, BlockPos pos, BlockState state, Direction front, Vec3 middle) {
         if (piece.width() < WIDE) {
             return middle;
@@ -116,7 +117,8 @@ final class Fitting {
         }
         for (Direction side : new Direction[] {first, first.getOpposite()}) {
             BlockState other = level.getBlockState(pos.relative(side));
-            boolean same = other.is(state.getBlock()) || other.getBlock() instanceof AbstractBedBlock && state.getBlock() instanceof AbstractBedBlock;
+            boolean same = other.is(state.getBlock()) || other.is(BlockTags.CAULDRONS) && state.is(BlockTags.CAULDRONS)
+                    || other.getBlock() instanceof AbstractBedBlock && state.getBlock() instanceof AbstractBedBlock;
             if (same && (!state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
                     || other.getValue(BlockStateProperties.HORIZONTAL_FACING) == state.getValue(BlockStateProperties.HORIZONTAL_FACING))
                     && (!state.hasProperty(BlockStateProperties.BED_PART)

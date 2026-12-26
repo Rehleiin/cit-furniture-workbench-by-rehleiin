@@ -35,6 +35,8 @@ import org.jspecify.annotations.Nullable;
 public class PieceEntity extends Entity {
     private static final EntityDataAccessor<ItemStack> DATA_ITEM =
             SynchedEntityData.defineId(PieceEntity.class, EntityDataSerializers.ITEM_STACK);
+    /** How much further forward a piece counts than a block in the same place. */
+    public static final float IN_FRONT = 0.01F;
     private static final EntityDataAccessor<Integer> DATA_TURN =
             SynchedEntityData.defineId(PieceEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_POSE =
@@ -222,6 +224,12 @@ public class PieceEntity extends Entity {
     @Override
     public boolean isPickable() {
         return !isRemoved();
+    }
+
+    /** So that a cabinet is in front of the block it fits around, even if both are equally large. */
+    @Override
+    public float getPickRadius() {
+        return IN_FRONT;
     }
 
     @Override

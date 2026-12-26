@@ -346,7 +346,8 @@ public final class Placer {
         Vec3 to = from.add(player.getViewVector(partialTicks).scale(reach));
         BlockHitResult block = player.level().clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         boolean blockHit = block.getType() == HitResult.Type.BLOCK;
-        Surface piece = nearestPiece(player.level(), from, blockHit ? block.getLocation() : to);
+        Surface piece = nearestPiece(player.level(), from, blockHit
+                ? block.getLocation().add(player.getViewVector(partialTicks).scale(PieceEntity.IN_FRONT)) : to);
         if (piece != null) {
             return piece;
         }

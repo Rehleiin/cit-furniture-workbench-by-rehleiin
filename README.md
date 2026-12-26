@@ -22,7 +22,7 @@
 - **Sit** on chairs, sofas, stools and benches
 - **Sleep** in beds that have a mattress
 - **Bed frames** fit around a real bed, and you can still sleep in it
-- **Cabinets and counters** fit around chests, barrels, furnaces and crafting tables. Right-click opens what is inside
+- **Cabinets and counters** fit around chests, barrels, furnaces, crafting tables and cauldrons. Right-click opens or uses what is inside
 - Lamps and candles give light
 
 ## Recipe

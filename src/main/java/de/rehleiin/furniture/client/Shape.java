@@ -40,6 +40,11 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
     /** Some things for the ceiling were made upside down and turned like something for the floor. The frame on the ceiling turns them back. */
     private static final Pattern UPSIDE_DOWN = Pattern.compile("ceiling|_fan\\.json$|light_hanging");
 
+    /** Thinner than this is only a picture, in blocks. */
+    private static final float PRINT = 0.002F;
+    /** Glowing eyes look out of the dark, they do not lie around. */
+    private static final Pattern UPRIGHT = Pattern.compile("eyes");
+
     /** @param texture a file, such as textures/block/oak_planks.png */
     record Face(String texture, Vector3f[] corners, float[] us, float[] vs, Vector3f normal) {
     }
@@ -64,6 +69,8 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
             mount = mount(rotation);
             if (mount == Piece.Mount.FLOOR && UPSIDE_DOWN.matcher(file).find()) {
                 mount = Piece.Mount.CEILING;
+            } else if (mount == Piece.Mount.WALL && isPrint(faces, rotation) && !UPRIGHT.matcher(file).find()) {
+                mount = Piece.Mount.FLOOR;
             }
             turn.set(outOfFrame(mount).mul(rotation));
             Vector3f size = source.frame.has("scale") ? vector(source.frame.get("scale")) : new Vector3f(1.0F);
@@ -76,6 +83,20 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
     private static Piece.Mount mount(Quaternionf rotation) {
         float out = -rotation.transform(new Vector3f(0.0F, 1.0F, 0.0F)).z;
         return out > 0.7F ? Piece.Mount.FLOOR : out < -0.7F ? Piece.Mount.CEILING : Piece.Mount.WALL;
+    }
+
+    /** Footprints and the like have no thickness at all. They lie on the floor, and on a wall they look the same as before. */
+    private static boolean isPrint(List<Face> faces, Quaternionf rotation) {
+        float near = Float.POSITIVE_INFINITY;
+        float far = Float.NEGATIVE_INFINITY;
+        for (Face face : faces) {
+            for (Vector3f corner : face.corners) {
+                float z = rotation.transform(corner, new Vector3f()).z;
+                near = Math.min(near, z);
+                far = Math.max(far, z);
+            }
+        }
+        return far - near < PRINT;
     }
 
     /** From a frame that looks north to one on the floor or the ceiling. The top edge of the frame becomes the back. */

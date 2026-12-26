@@ -56,9 +56,10 @@ final class FurnitureModel {
 
     private static void draw(List<Shape.Face> faces, PackTexture texture, PoseStack.Pose at,
             com.mojang.blaze3d.vertex.VertexConsumer vertices, int light, int overlay, int color) {
+        int frame = texture.frame();
         for (Shape.Face face : faces) {
             for (int i = 0; i < 4; i++) {
-                vertices.addVertex(at, face.corners()[i]).setColor(color).setUv(face.us()[i], texture.v(face.vs()[i]))
+                vertices.addVertex(at, face.corners()[i]).setColor(color).setUv(texture.u(face.us()[i], frame), texture.v(face.vs()[i], frame))
                         .setOverlay(overlay).setLight(light).setNormal(at, face.normal());
             }
         }
