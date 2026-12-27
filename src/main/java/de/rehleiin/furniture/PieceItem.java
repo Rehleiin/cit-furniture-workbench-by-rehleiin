@@ -2,6 +2,7 @@ package de.rehleiin.furniture;
 
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +24,9 @@ public class PieceItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             Consumer<Component> builder, TooltipFlag flag) {
+        if (stack.has(DataComponents.EQUIPPABLE)) {
+            builder.accept(Component.translatable("item.rehleiin_furniture.piece.wear").withStyle(ChatFormatting.GRAY));
+        }
         builder.accept(Component.translatable("item.rehleiin_furniture.piece.grid").withStyle(ChatFormatting.GRAY));
     }
 }

@@ -20,6 +20,7 @@ public class CozyFurnitureClient implements ClientModInitializer {
     public void onInitializeClient() {
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(Catalog.ID, new Catalog());
         SpecialModelRenderers.ID_MAPPER.put(CozyFurniture.id("piece"), PieceItemRenderer.Unbaked.CODEC);
+        SpecialModelRenderers.ID_MAPPER.put(CozyFurniture.id("worn_piece"), WornPieceRenderer.Unbaked.CODEC);
         EntityRendererRegistry.register(CozyFurniture.PIECE_ENTITY, PieceRenderer::new);
         EntityRendererRegistry.register(CozyFurniture.SEAT_ENTITY, NoopRenderer::new);
         LevelRenderEvents.COLLECT_SUBMITS.register(Placer::preview);

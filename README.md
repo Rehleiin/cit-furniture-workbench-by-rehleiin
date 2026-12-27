@@ -24,6 +24,7 @@
 - **Bed frames** fit around a real bed, and you can still sleep in it
 - **Cabinets and counters** fit around chests, barrels, furnaces, crafting tables and cauldrons. Right-click opens or uses what is inside
 - Lamps and candles give light
+- **Wear** hats, masks, horns and more in the helmet slot. They are on the shelf Clothes & Tools and sit the way the pack's author made them
 
 ## Recipe
 Furniture Workbench: two wool on top of four planks, any color and any wood.

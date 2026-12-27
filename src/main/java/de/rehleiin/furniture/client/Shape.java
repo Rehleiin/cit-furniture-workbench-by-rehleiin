@@ -30,12 +30,17 @@ import org.jspecify.annotations.Nullable;
  *
  * @param anchorX where the middle of the block is that the author built it in. Parts of one sofa only fit together by this,
  *                because one of them has an arm that sticks out
+ * @param worn    from this shape to how it is worn on a head, in the space that the game draws head items in
  */
-record Shape(List<Face> faces, Piece.Mount mount, float width, float height, float depth, float anchorX, float anchorY, float anchorZ) {
+record Shape(List<Face> faces, Piece.Mount mount, float width, float height, float depth, float anchorX, float anchorY, float anchorZ,
+        Matrix4f worn) {
     private static final int MAX_PARENTS = 16;
     private static final float DEFAULT_FRAME_SCALE = 1.0F;
     /** Item frames show items at half their size, and packs make up for it. */
     private static final float FRAME = 2.0F;
+    /** The game does not move items on a head further than this, in blocks, or make them larger. */
+    private static final float MAX_MOVE = 5.0F;
+    private static final float MAX_SCALE = 4.0F;
 
     /** Some things for the ceiling were made upside down and turned like something for the floor. The frame on the ceiling turns them back. */
     private static final Pattern UPSIDE_DOWN = Pattern.compile("ceiling|_fan\\.json$|light_hanging");
@@ -50,7 +55,7 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
     }
 
     /** A model with everything it inherits. */
-    private record Source(Map<String, String> textures, @Nullable JsonArray elements, @Nullable JsonObject frame) {
+    private record Source(Map<String, String> textures, @Nullable JsonArray elements, @Nullable JsonObject frame, @Nullable JsonObject head) {
     }
 
     /** null if the file has no shape of its own, such as a flat item. */
@@ -76,7 +81,7 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
             Vector3f size = source.frame.has("scale") ? vector(source.frame.get("scale")) : new Vector3f(1.0F);
             turn.scale(size.x / FRAME, size.y / FRAME, size.z / FRAME);
         }
-        return place(faces, turn, mount);
+        return place(faces, turn, mount, onHead(source.head));
     }
 
     /** Something whose top looks out of the frame was made for a frame on the floor, and the other way round for the ceiling. */
@@ -108,7 +113,23 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
         };
     }
 
-    private static @Nullable Shape place(List<Face> faces, Matrix4f turn, Piece.Mount mount) {
+    /** What the game does with an item on a head, with the same limits. */
+    private static Matrix4f onHead(@Nullable JsonObject head) {
+        Matrix4f matrix = new Matrix4f().translate(0.5F, 0.5F, 0.5F);
+        if (head != null) {
+            Vector3f move = head.has("translation") ? vector(head.get("translation")).div(16.0F) : new Vector3f();
+            Vector3f angles = head.has("rotation") ? vector(head.get("rotation")).mul(Mth.DEG_TO_RAD) : new Vector3f();
+            Vector3f size = head.has("scale") ? vector(head.get("scale")) : new Vector3f(1.0F);
+            matrix.translate(limit(move, MAX_MOVE)).rotateXYZ(angles.x, angles.y, angles.z).scale(limit(size, MAX_SCALE));
+        }
+        return matrix.translate(-0.5F, -0.5F, -0.5F);
+    }
+
+    private static Vector3f limit(Vector3f vector, float most) {
+        return vector.min(new Vector3f(most)).max(new Vector3f(-most));
+    }
+
+    private static @Nullable Shape place(List<Face> faces, Matrix4f turn, Piece.Mount mount, Matrix4f onHead) {
         Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
         Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
         boolean mirrored = turn.determinant() < 0.0F;
@@ -130,7 +151,8 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
         faces.forEach(face -> List.of(face.corners).forEach(corner -> corner.sub(origin)));
         max.sub(min);
         Vector3f anchor = turn.transformPosition(new Vector3f(0.5F)).sub(origin);
-        return new Shape(faces, mount, max.x, max.y, max.z, anchor.x, anchor.y, anchor.z);
+        Matrix4f worn = onHead.mul(new Matrix4f().translation(-origin.x, -origin.y, -origin.z).mul(turn).invert());
+        return new Shape(faces, mount, max.x, max.y, max.z, anchor.x, anchor.y, anchor.z, worn);
     }
 
     /** Keeps the outside of a mirrored face outside. */
@@ -150,6 +172,7 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
         Map<String, String> textures = new HashMap<>();
         JsonArray elements = null;
         JsonObject frame = null;
+        JsonObject head = null;
         String next = file;
         for (int depth = 0; next != null && depth < MAX_PARENTS; depth++) {
             JsonObject json;
@@ -170,12 +193,12 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
             if (elements == null && json.has("elements")) {
                 elements = GsonHelper.getAsJsonArray(json, "elements");
             }
-            if (frame == null && json.has("display")) {
-                frame = GsonHelper.getAsJsonObject(GsonHelper.getAsJsonObject(json, "display"), "fixed", null);
-            }
+            JsonObject display = GsonHelper.getAsJsonObject(json, "display", new JsonObject());
+            frame = frame == null ? GsonHelper.getAsJsonObject(display, "fixed", null) : frame;
+            head = head == null ? GsonHelper.getAsJsonObject(display, "head", null) : head;
             next = json.has("parent") ? find(files, current, GsonHelper.getAsString(json, "parent"), "models/", ".json") : null;
         }
-        return new Source(textures, elements, frame);
+        return new Source(textures, elements, frame, head);
     }
 
     /**
