@@ -2,10 +2,12 @@ package de.rehleiin.furniture.client;
 
 import de.rehleiin.furniture.CozyFurniture;
 import de.rehleiin.furniture.CraftPayload;
+import de.rehleiin.furniture.LookPayload;
 import de.rehleiin.furniture.Piece;
 import de.rehleiin.furniture.PieceEntity;
 import de.rehleiin.furniture.Price;
 import de.rehleiin.furniture.Spot;
+import de.rehleiin.furniture.SuppliesPayload;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +31,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -46,6 +49,17 @@ public class WorkbenchScreen extends Screen {
     private static final int CELL = 24;
     private static final float ICON_SCALE = 1.25F;
     private static final int BUTTON = 20;
+    private static final int FOOTER = 13;
+    private static final int SWITCH = 18;
+    /** The least width for the search next to a switch with its name. */
+    private static final int SEARCH_WIDTH = 110;
+    private static final int CHEST_LINE = 9;
+    /** How often to ask for the materials, in ticks. */
+    private static final int LOOK_INTERVAL = 10;
+    private static final int EDGE = 0xFF1C120A;
+    private static final int KNOB = 0xFFE8D4B0;
+    private static final int ON = 0xFF7FA650;
+    private static final int OFF = 0xFF6B5844;
     private static final int DARK = 0xC0241810;
     private static final int GRID = 0xB08A7050;
     private static final int PALE = 0x40FFE8C8;
@@ -61,12 +75,17 @@ public class WorkbenchScreen extends Screen {
     /** Kept for the next time the workbench is opened. */
     private static @Nullable Category category;
     private static String query = "";
+    private static boolean onlyCraftable;
     private static double scroll;
     private static @Nullable String chosenModel;
 
     private final BlockPos workbench;
     private final Map<String, List<String>> synonyms = new HashMap<>();
     private final Map<String, ItemStack> stacks = new HashMap<>();
+    private SuppliesPayload supplies = SuppliesPayload.NONE;
+    /** Before the first answer from the server, nothing would look craftable. */
+    private boolean isCounted;
+    private int untilLook;
     private List<Catalog.Entry> shown = List.of();
     private @Nullable List<Catalog.Entry> source;
     private Catalog.@Nullable Entry chosen;
@@ -101,7 +120,7 @@ public class WorkbenchScreen extends Screen {
         top = (height - panelHeight) / 2;
         right = left + panelWidth;
         bottom = top + panelHeight;
-        search = addRenderableWidget(new EditBox(font, gridLeft(), top + GAP, gridRight() - gridLeft(), SEARCH_HEIGHT,
+        search = addRenderableWidget(new EditBox(font, gridLeft(), top + GAP, switchLeft() - GAP - gridLeft(), SEARCH_HEIGHT,
                 Component.translatable("rehleiin_furniture.search")));
         search.setHint(Component.translatable("rehleiin_furniture.search"));
         search.setValue(query);
@@ -128,7 +147,86 @@ public class WorkbenchScreen extends Screen {
     }
 
     private int gridBottom() {
-        return bottom - GAP;
+        return bottom - GAP - FOOTER;
+    }
+
+    private Component switchLabel() {
+        return Component.translatable("rehleiin_furniture.only_craftable");
+    }
+
+    private boolean hasLabel() {
+        return gridRight() - gridLeft() > SEARCH_WIDTH + GAP + switchWidth(true);
+    }
+
+    private int switchLeft() {
+        return gridRight() - switchWidth(hasLabel());
+    }
+
+    private int switchWidth(boolean labelled) {
+        return SWITCH + 6 + (labelled ? font.width(switchLabel()) + 4 : 0);
+    }
+
+    private boolean isOverSwitch(double x, double y) {
+        return x >= switchLeft() && x < gridRight() && y >= top + GAP && y < top + GAP + SEARCH_HEIGHT;
+    }
+
+    private int inChests(Catalog.Entry entry) {
+        return Price.affordable(supplies.stored(), entry.material());
+    }
+
+    private int carried(Catalog.Entry entry) {
+        return Price.affordable(supplies.carried(), entry.material());
+    }
+
+    void show(SuppliesPayload supplies) {
+        if (isCounted && supplies.equals(this.supplies)) {
+            return;
+        }
+        isCounted = true;
+        this.supplies = supplies;
+        if (onlyCraftable) {
+            // The chosen piece stays, so that the next click on the button does not make a different one.
+            Catalog.Entry before = chosen;
+            filter();
+            choose(before == null ? chosen : before);
+        }
+    }
+
+    private boolean affordable(Catalog.Entry entry) {
+        return minecraft.player.hasInfiniteMaterials() || carried(entry) + inChests(entry) > 0;
+    }
+
+    private void switchAndFooter(GuiGraphicsExtractor out, int mouseX, int mouseY) {
+        int x = switchLeft();
+        int y = top + GAP;
+        boolean hovered = isOverSwitch(mouseX, mouseY);
+        out.fill(x, y, gridRight(), y + SEARCH_HEIGHT, DARK);
+        if (hovered) {
+            out.outline(x, y, gridRight() - x, SEARCH_HEIGHT, CHOSEN);
+        }
+        int knob = gridRight() - 3 - SWITCH;
+        out.fill(knob, y + 4, knob + SWITCH, y + 12, EDGE);
+        out.fill(knob + 1, y + 5, knob + SWITCH - 1, y + 11, onlyCraftable ? ON : OFF);
+        int at = onlyCraftable ? knob + SWITCH - 8 : knob;
+        out.fill(at, y + 3, at + 8, y + 13, EDGE);
+        out.fill(at + 1, y + 4, at + 7, y + 12, KNOB);
+        if (hasLabel()) {
+            out.text(font, switchLabel(), x + 3, y + 4, onlyCraftable ? TEXT : FAINT);
+        } else if (hovered) {
+            out.setTooltipForNextFrame(switchLabel(), mouseX, mouseY);
+        }
+        int line = gridBottom() + 3;
+        out.fill(gridLeft(), gridBottom(), gridRight(), bottom - GAP, DARK);
+        if (supplies.chests() > 0) {
+            out.pose().pushMatrix();
+            out.pose().translate(gridLeft() + 3, gridBottom() + 1);
+            out.pose().scale(0.6875F);
+            out.fakeItem(Items.CHEST.getDefaultInstance(), 0, 0);
+            out.pose().popMatrix();
+            out.text(font, Component.translatable(supplies.chests() == 1 ? "rehleiin_furniture.chest" : "rehleiin_furniture.chests", supplies.chests()), gridLeft() + 17, line, TEXT);
+        }
+        Component count = Component.translatable("rehleiin_furniture.pieces", shown.size());
+        out.text(font, count, gridRight() - 4 - font.width(count), line, FAINT);
     }
 
     private int sideLeft() {
@@ -156,7 +254,7 @@ public class WorkbenchScreen extends Screen {
             // Clothes and tools only show up on their own shelf or in a search.
             Category shelf = Catalog.category(entry);
             boolean onShelf = category == null ? shelf != Category.WEARABLES || !query.isBlank() : shelf == category;
-            if (onShelf && matches(entry, terms)) {
+            if (onShelf && (!onlyCraftable || !isCounted || affordable(entry)) && matches(entry, terms)) {
                 found.add(entry);
             }
         }
@@ -214,7 +312,11 @@ public class WorkbenchScreen extends Screen {
             chosen = null;
             filter();
         }
-        craft.active = chosen != null && (player.hasInfiniteMaterials() || Price.affordable(player.getInventory(), chosen.material()) > 0);
+        if (--untilLook <= 0) {
+            untilLook = LOOK_INTERVAL;
+            ClientPlayNetworking.send(new LookPayload(workbench));
+        }
+        craft.active = chosen != null && affordable(chosen);
     }
 
     @Override
@@ -245,6 +347,7 @@ public class WorkbenchScreen extends Screen {
         super.extractRenderState(out, mouseX, mouseY, partialTicks);
         categories(out, mouseX, mouseY);
         grid(out, mouseX, mouseY);
+        switchAndFooter(out, mouseX, mouseY);
         if (chosen != null) {
             details(out, chosen, partialTicks);
         }
@@ -272,7 +375,8 @@ public class WorkbenchScreen extends Screen {
 
     private void grid(GuiGraphicsExtractor out, int mouseX, int mouseY) {
         if (shown.isEmpty()) {
-            Component text = Component.translatable(Catalog.entries().isEmpty() ? "rehleiin_furniture.no_packs" : "rehleiin_furniture.nothing_found");
+            Component text = Component.translatable(Catalog.entries().isEmpty() ? "rehleiin_furniture.no_packs"
+                    : onlyCraftable ? "rehleiin_furniture.nothing_craftable" : "rehleiin_furniture.nothing_found");
             out.textWithWordWrap(font, text, gridLeft() + GAP, gridTop() + GAP, gridRight() - gridLeft() - 2 * GAP, TEXT);
             return;
         }
@@ -352,20 +456,28 @@ public class WorkbenchScreen extends Screen {
             y += 9;
         }
         out.text(font, font.plainSubstrByWidth(entry.pack(), SIDE_WIDTH - 8), x0 + 4, y + 1, FAINT);
-        int priceY = craft.getY() - 24;
+        int priceY = craft.getY() - 24 - chestLine();
         LocalPlayer player = minecraft.player;
         ItemStack price = Price.of(entry.material()).getDefaultInstance();
         Component name = Price.isAnyPlanks(entry.material()) ? Component.translatable("rehleiin_furniture.any_planks") : price.getHoverName();
         out.fakeItem(price, x0 + 4, priceY);
         boolean free = player.hasInfiniteMaterials();
-        int owned = Price.affordable(player.getInventory(), entry.material());
-        out.text(font, font.plainSubstrByWidth("1 " + name.getString(), SIDE_WIDTH - 28), x0 + 24, priceY, TEXT);
+        int owned = carried(entry);
+        out.text(font, font.plainSubstrByWidth("1 " + name.getString(), SIDE_WIDTH - 24), x0 + 24, priceY, TEXT);
         out.text(font, free ? Component.translatable("rehleiin_furniture.free") : Component.translatable("rehleiin_furniture.owned", owned),
-                x0 + 24, priceY + 9, free || owned > 0 ? FAINT : LACKING);
+                x0 + 24, priceY + 9, free || owned > 0 || inChests(entry) > 0 ? FAINT : LACKING);
+        if (!free && supplies.chests() > 0) {
+            int more = inChests(entry);
+            out.text(font, Component.translatable("rehleiin_furniture.in_chests", more), x0 + 24, priceY + 18, more > 0 ? FAINT : LACKING);
+        }
+    }
+
+    private int chestLine() {
+        return supplies.chests() > 0 ? CHEST_LINE : 0;
     }
 
     private int previewBottom() {
-        return craft.getY() - 24 - 4 - 30;
+        return craft.getY() - 24 - 4 - 30 - chestLine();
     }
 
     private boolean isOverPreview(double x, double y) {
@@ -378,6 +490,12 @@ public class WorkbenchScreen extends Screen {
             return true;
         }
         setFocused(null);
+        if (isOverSwitch(event.x(), event.y())) {
+            onlyCraftable = !onlyCraftable;
+            scroll = 0.0;
+            filter();
+            return true;
+        }
         int row = Mth.floor((event.y() - top - GAP) / rowHeight());
         if (event.x() >= left + GAP && event.x() < left + GAP + LIST_WIDTH && row >= 0 && row <= Category.values().length) {
             category = row == 0 ? null : Category.values()[row - 1];

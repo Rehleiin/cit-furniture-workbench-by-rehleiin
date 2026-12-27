@@ -81,6 +81,9 @@ public class CozyFurniture implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(NudgePayload.TYPE, NudgePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(UsePayload.TYPE, (payload, context) -> payload.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(NudgePayload.TYPE, (payload, context) -> payload.handle(context.player()));
+        PayloadTypeRegistry.serverboundPlay().register(LookPayload.TYPE, LookPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SuppliesPayload.TYPE, SuppliesPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LookPayload.TYPE, (payload, context) -> payload.handle(context.player()));
         Sleeping.register();
     }
 }

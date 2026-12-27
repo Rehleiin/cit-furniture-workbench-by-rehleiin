@@ -9,6 +9,14 @@
 - Sorted into categories such as seats, beds, kitchen, storage and lights
 - Search by name, in English or German
 - One simple price: one of the item that you would otherwise have renamed at an anvil. For tools and valuable items, any planks will do. Free in creative mode
+- **Show craftable** hides everything that you do not have the materials for
+
+## Materials
+- Your own inventory comes first, then your backpack, then the chests
+- Put chests, barrels or shulker boxes next to the workbench, and it takes the materials from there. Hoppers connect more chests, up to 32 in total
+- Backpacks, shulker boxes and bundles that you carry count, too. Tested with Yyz's Backpack, Traveler's Backpack, Sophisticated Backpacks (Unofficial Fabric Continuation) and Packed Up. None of them is required
+- Items with a custom name or an enchantment, locked chests and loot chests that nobody has opened yet are left alone
+- For modpacks: storage blocks that are not recognized can be added to the block tag `rehleiin_furniture:supplies`
 
 ## Placing
 - Goes on floors, walls and ceilings, on tables and into shelves, and lines up with what is already there

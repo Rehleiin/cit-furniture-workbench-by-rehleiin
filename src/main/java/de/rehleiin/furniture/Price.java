@@ -1,5 +1,6 @@
 package de.rehleiin.furniture;
 
+import java.util.Map;
 import java.util.function.Predicate;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -7,11 +8,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
  * One rule for every piece: it costs one of the item that the pack's author would have renamed for it.
@@ -36,32 +39,24 @@ public final class Price {
         return of(material) == Items.OAK_PLANKS && !material.equals(BuiltInRegistries.ITEM.getKey(Items.OAK_PLANKS));
     }
 
-    private static Predicate<ItemStack> matcher(Identifier material) {
+    static Predicate<ItemStack> matcher(Identifier material) {
         Item item = of(material);
-        return isAnyPlanks(material) ? stack -> stack.is(ItemTags.PLANKS) : stack -> stack.is(item);
+        return isAnyPlanks(material) ? stack -> stack.is(ItemTags.PLANKS) && isUsable(stack) : stack -> stack.is(item) && isUsable(stack);
     }
 
-    /** How many pieces the player could pay for. */
-    public static int affordable(Inventory inventory, Identifier material) {
-        Predicate<ItemStack> matcher = matcher(material);
-        int count = 0;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            count += matcher.test(stack) ? stack.getCount() : 0;
+    /** How many pieces these items could pay for. */
+    public static int affordable(Map<Item, Integer> items, Identifier material) {
+        Item item = of(material);
+        if (!isAnyPlanks(material)) {
+            return items.getOrDefault(item, 0);
         }
-        return count;
+        return items.entrySet().stream().filter(entry -> entry.getKey().getDefaultInstance().is(ItemTags.PLANKS)).mapToInt(Map.Entry::getValue).sum();
     }
 
-    static void take(Inventory inventory, Identifier material, int count) {
-        Predicate<ItemStack> matcher = matcher(material);
-        for (int slot = 0; slot < inventory.getContainerSize() && count > 0; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (matcher.test(stack)) {
-                int taken = Math.min(count, stack.getCount());
-                stack.shrink(taken);
-                count -= taken;
-            }
-        }
-        inventory.setChanged();
+    /** Nobody wants to lose something they gave a name or an enchantment to, or that has something inside. */
+    static boolean isUsable(ItemStack stack) {
+        return !stack.isEmpty() && !stack.has(DataComponents.CUSTOM_NAME) && !EnchantmentHelper.hasAnyEnchantments(stack)
+                && stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream().findAny().isEmpty()
+                && stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).isEmpty();
     }
 }

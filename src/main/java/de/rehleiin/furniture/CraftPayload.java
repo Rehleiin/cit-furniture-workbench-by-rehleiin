@@ -1,6 +1,7 @@
 package de.rehleiin.furniture;
 
 import java.util.regex.Pattern;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -31,18 +33,15 @@ public record CraftPayload(BlockPos workbench, Piece piece, Identifier material,
     private static final Pattern HAT = Pattern.compile("\\bhats?\\b", Pattern.CASE_INSENSITIVE);
 
     void handle(ServerPlayer player) {
-        if (player.isSpectator() || !player.isWithinBlockInteractionRange(workbench, REACH)
-                || !player.level().getBlockState(workbench).is(CozyFurniture.WORKBENCH)) {
+        if (!canUse(player, workbench)) {
             return;
         }
-        boolean free = player.hasInfiniteMaterials();
-        int made = Math.min(Math.min(count, CozyFurniture.PIECE_ITEM.getDefaultMaxStackSize()),
-                free ? Integer.MAX_VALUE : Price.affordable(player.getInventory(), material));
+        int made = Mth.clamp(count, 0, CozyFurniture.PIECE_ITEM.getDefaultMaxStackSize());
+        if (!player.hasInfiniteMaterials()) {
+            made = new Supplies(player, workbench).take(Price.matcher(material), made);
+        }
         if (made <= 0) {
             return;
-        }
-        if (!free) {
-            Price.take(player.getInventory(), material, made);
         }
         ItemStack stack = new ItemStack(CozyFurniture.PIECE_ITEM, made);
         stack.set(CozyFurniture.PIECE, piece);
@@ -51,6 +50,12 @@ public record CraftPayload(BlockPos workbench, Piece piece, Identifier material,
         }
         player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
         player.level().playSound(null, workbench, SoundEvents.UI_STONECUTTER_TAKE_RESULT, SoundSource.BLOCKS, 1.0F, 1.0F);
+        ServerPlayNetworking.send(player, new Supplies(player, workbench).count());
+    }
+
+    static boolean canUse(ServerPlayer player, BlockPos workbench) {
+        return !player.isSpectator() && player.isWithinBlockInteractionRange(workbench, REACH)
+                && player.level().getBlockState(workbench).is(CozyFurniture.WORKBENCH);
     }
 
     /**

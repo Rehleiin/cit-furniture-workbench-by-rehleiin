@@ -2,9 +2,11 @@ package de.rehleiin.furniture.client;
 
 import de.rehleiin.furniture.CozyFurniture;
 import de.rehleiin.furniture.Sleeping;
+import de.rehleiin.furniture.SuppliesPayload;
 import de.rehleiin.furniture.WorkbenchBlock;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -30,6 +32,11 @@ public class CozyFurnitureClient implements ClientModInitializer {
         Sleeping.height = Uses::mattress;
         Nudger.register();
         ClientTickEvents.END_CLIENT_TICK.register(Placer::tick);
+        ClientPlayNetworking.registerGlobalReceiver(SuppliesPayload.TYPE, (payload, context) -> {
+            if (context.client().gui.screen() instanceof WorkbenchScreen screen) {
+                screen.show(payload);
+            }
+        });
         WorkbenchBlock.openScreen = pos -> Minecraft.getInstance().gui.setScreen(new WorkbenchScreen(pos));
     }
 }
