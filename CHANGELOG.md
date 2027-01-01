@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- Window frames and sills can be placed on glass panes. They go exactly where the pack's author meant them to be, around the glass and flush with the wall, no matter which pane of the window you point at
+- Boards and shutters that are too wide for the gap in front of a glass pane go in front of the wall
+
 ## 1.2.0
 - New switch "Show craftable": the workbench only lists what you have the materials for
 - The workbench uses materials from chests and barrels that touch it, and from every chest that hoppers connect to them. It shows how many chests are connected and how much they hold

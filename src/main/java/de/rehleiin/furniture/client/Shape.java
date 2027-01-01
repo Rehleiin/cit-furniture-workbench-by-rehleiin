@@ -30,15 +30,18 @@ import org.jspecify.annotations.Nullable;
  *
  * @param anchorX where the middle of the block is that the author built it in. Parts of one sofa only fit together by this,
  *                because one of them has an arm that sticks out
+ * @param frame   where the item frame is that the author made it for: the middle of the surface that the frame is on
  * @param worn    from this shape to how it is worn on a head, in the space that the game draws head items in
  */
 record Shape(List<Face> faces, Piece.Mount mount, float width, float height, float depth, float anchorX, float anchorY, float anchorZ,
-        Matrix4f worn) {
+        Vector3f frame, Matrix4f worn) {
     private static final int MAX_PARENTS = 16;
     private static final float DEFAULT_FRAME_SCALE = 1.0F;
     /** Item frames show items at half their size, and packs make up for it. */
     private static final float FRAME = 2.0F;
-    /** The game does not move items on a head further than this, in blocks, or make them larger. */
+    /** The middle of an item in a frame is this far in front of the wall. */
+    private static final float FRAME_GAP = 1.0F / 16.0F;
+    /** The game does not move items further than this, in blocks, or make them larger. */
     private static final float MAX_MOVE = 5.0F;
     private static final float MAX_SCALE = 4.0F;
 
@@ -68,6 +71,7 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
         Matrix4f turn = new Matrix4f();
         Piece.Mount mount = Piece.Mount.WALL;
         float scale = DEFAULT_FRAME_SCALE;
+        Vector3f move = new Vector3f();
         if (source.frame != null) {
             Vector3f angles = source.frame.has("rotation") ? vector(source.frame.get("rotation")) : new Vector3f();
             Quaternionf rotation = new Quaternionf().rotationXYZ(angles.x * Mth.DEG_TO_RAD, angles.y * Mth.DEG_TO_RAD, angles.z * Mth.DEG_TO_RAD);
@@ -80,8 +84,11 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
             turn.set(outOfFrame(mount).mul(rotation));
             Vector3f size = source.frame.has("scale") ? vector(source.frame.get("scale")) : new Vector3f(1.0F);
             turn.scale(size.x / FRAME, size.y / FRAME, size.z / FRAME);
+            if (source.frame.has("translation")) {
+                outOfFrame(mount).transform(limit(vector(source.frame.get("translation")).div(16.0F), MAX_MOVE), move).div(FRAME);
+            }
         }
-        return place(faces, turn, mount, onHead(source.head));
+        return place(faces, turn, mount, move, onHead(source.head));
     }
 
     /** Something whose top looks out of the frame was made for a frame on the floor, and the other way round for the ceiling. */
@@ -129,7 +136,7 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
         return vector.min(new Vector3f(most)).max(new Vector3f(-most));
     }
 
-    private static @Nullable Shape place(List<Face> faces, Matrix4f turn, Piece.Mount mount, Matrix4f onHead) {
+    private static @Nullable Shape place(List<Face> faces, Matrix4f turn, Piece.Mount mount, Vector3f move, Matrix4f onHead) {
         Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
         Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
         boolean mirrored = turn.determinant() < 0.0F;
@@ -151,8 +158,9 @@ record Shape(List<Face> faces, Piece.Mount mount, float width, float height, flo
         faces.forEach(face -> List.of(face.corners).forEach(corner -> corner.sub(origin)));
         max.sub(min);
         Vector3f anchor = turn.transformPosition(new Vector3f(0.5F)).sub(origin);
+        Vector3f frame = new Vector3f(anchor).sub(move).add(0.0F, 0.0F, FRAME_GAP);
         Matrix4f worn = onHead.mul(new Matrix4f().translation(-origin.x, -origin.y, -origin.z).mul(turn).invert());
-        return new Shape(faces, mount, max.x, max.y, max.z, anchor.x, anchor.y, anchor.z, worn);
+        return new Shape(faces, mount, max.x, max.y, max.z, anchor.x, anchor.y, anchor.z, frame, worn);
     }
 
     /** Keeps the outside of a mirrored face outside. */

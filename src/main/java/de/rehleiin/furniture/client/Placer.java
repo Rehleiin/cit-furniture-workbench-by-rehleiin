@@ -55,6 +55,7 @@ public final class Placer {
     /** So close to a row a piece joins it. */
     private static final double CATCH = 6.0 / 16.0;
     private static final int MAX_CATCH_TURN = 2;
+    private static final double MAX_SQUEEZED = 2.0 / 16.0;
     private static final int GHOST = 0xB0FFFFFF;
     /** More than any placed piece has, so that the preview shows up on a rug. */
     private static final float GHOST_GAP = 0.02F;
@@ -188,6 +189,10 @@ public final class Placer {
         if (beside != null) {
             return fit(player.level(), piece, beside, new int[] {1, 0, 0}, new int[] {0, 0, 1}, true, true);
         }
+        Spot window = Windows.find(player, piece, surface);
+        if (window != null && Windows.reachesIn(piece)) {
+            return new Aim(window, Windows.isFree(player.level(), piece, window));
+        }
         Vec3 normal = surface.normal;
         Spot spot;
         int[] a;
@@ -221,7 +226,11 @@ public final class Placer {
             a = alongX ? new int[] {1, 0, 0} : new int[] {0, 0, 1};
             b = new int[] {0, 1, 0};
         }
-        return fit(player.level(), piece, spot, a, b, grid, surface.piece != null);
+        Aim aim = fit(player.level(), piece, spot, a, b, grid, surface.piece != null);
+        // What is too wide for the gap in front of the glass goes in front of the wall.
+        boolean squeezed = !aim.free || aim.spot.at().distanceTo(spot.at()) > MAX_SQUEEZED;
+        return window != null && spot.pose() == Spot.Pose.HUNG && squeezed && Windows.isFree(player.level(), piece, window)
+                ? new Aim(window, true) : aim;
     }
 
     /** Pointing at the side of a counter or a sofa continues the row. */
